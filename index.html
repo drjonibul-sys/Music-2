@@ -1,0 +1,208 @@
+<!doctype html>
+<html lang="ru">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <title>Music Player — офлайн-плеер</title>
+    <meta
+      name="description"
+      content="Офлайн-плеер для iPhone: MP3, FLAC, ALAC, WAV, OGG. Эквалайзер, избранное, плейлисты."
+    />
+    <meta name="theme-color" content="#0b0b0f" />
+    <meta name="color-scheme" content="dark light" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+    <meta name="apple-mobile-web-app-title" content="Music" />
+    <meta name="format-detection" content="telephone=no" />
+    <link rel="manifest" href="manifest.webmanifest" />
+    <link rel="icon" href="icons/icon.svg" type="image/svg+xml" />
+    <link rel="apple-touch-icon" href="icons/icon.svg" />
+    <link rel="stylesheet" href="styles.css" />
+  </head>
+  <body>
+    <div class="app" id="app">
+      <header class="topbar">
+        <button class="topbar__btn" id="backBtn" data-icon="back" aria-label="Назад" hidden></button>
+        <h1 class="topbar__title" id="topTitle">Библиотека</h1>
+        <button class="topbar__btn" id="addBtn" data-icon="plus" aria-label="Добавить музыку"></button>
+      </header>
+
+      <div class="searchbar" id="searchbar">
+        <span class="searchbar__icon" data-icon="search"></span>
+        <input
+          id="searchInput"
+          type="search"
+          placeholder="Поиск: название, исполнитель, альбом"
+          autocomplete="off"
+          spellcheck="false"
+        />
+      </div>
+
+      <main class="view" id="view"></main>
+
+      <div class="mini" id="mini" hidden>
+        <div class="mini__art" id="miniArt"></div>
+        <div class="mini__text">
+          <div class="mini__title" id="miniTitle"></div>
+          <div class="mini__sub" id="miniSub"></div>
+        </div>
+        <button class="mini__btn" id="miniToggle" data-icon="play" aria-label="Играть или пауза"></button>
+        <button class="mini__btn" id="miniNext" data-icon="next" aria-label="Следующий трек"></button>
+        <div class="mini__bar"><i id="miniProgress"></i></div>
+      </div>
+
+      <nav class="tabbar" id="tabbar">
+        <button class="tab is-active" data-view="library" data-icon="list">Библиотека</button>
+        <button class="tab" data-view="folders" data-icon="folder">Папки</button>
+        <button class="tab" data-view="favorites" data-icon="heart">Избранное</button>
+        <button class="tab" data-view="playlists" data-icon="playlist">Плейлисты</button>
+        <button class="tab" data-view="settings" data-icon="settings">Ещё</button>
+      </nav>
+    </div>
+
+    <section class="sheet sheet--full" id="nowSheet" aria-hidden="true">
+      <header class="sheet__head">
+        <button class="sheet__icon" data-close="nowSheet" data-icon="down" aria-label="Свернуть"></button>
+        <div class="sheet__label">Сейчас играет</div>
+        <button class="sheet__icon" id="nowSleep" data-icon="moon" aria-label="Таймер сна"></button>
+      </header>
+
+      <div class="now">
+        <div class="now__art" id="nowArt"></div>
+
+        <div class="now__meta">
+          <div class="now__title" id="nowTitle">Ничего не играет</div>
+          <div class="now__artist" id="nowArtist">Добавьте музыку в библиотеку</div>
+        </div>
+
+        <div class="now__seek">
+          <input type="range" id="nowSeek" min="0" max="1000" step="1" value="0" aria-label="Позиция трека" />
+          <div class="now__times"><span id="nowTime">0:00</span><span id="nowDur">0:00</span></div>
+        </div>
+
+        <div class="now__controls">
+          <button class="ctrl ctrl--small" id="nowShuffle" data-icon="shuffle" aria-label="Перемешать"></button>
+          <button class="ctrl" id="nowPrev" data-icon="prev" aria-label="Предыдущий"></button>
+          <button class="ctrl ctrl--play" id="nowPlay" data-icon="play" aria-label="Играть"></button>
+          <button class="ctrl" id="nowNext" data-icon="next" aria-label="Следующий"></button>
+          <button class="ctrl ctrl--small" id="nowRepeat" data-icon="repeat" aria-label="Повтор"></button>
+        </div>
+
+        <div class="now__extra">
+          <button class="extra" id="nowFav"><span data-icon="heart"></span><span>В избранное</span></button>
+          <button class="extra" id="nowEq"><span data-icon="eq"></span><span>Эквалайзер</span></button>
+          <button class="extra" id="nowRate">1×</button>
+        </div>
+
+        <div class="now__hint" id="nowHint"></div>
+      </div>
+    </section>
+
+    <section class="sheet sheet--bottom" id="eqSheet" aria-hidden="true">
+      <header class="sheet__head">
+        <button class="sheet__icon" data-close="eqSheet" data-icon="down" aria-label="Закрыть"></button>
+        <div class="sheet__title">Эквалайзер</div>
+        <button class="chip-toggle" id="eqToggle">Вкл</button>
+      </header>
+
+      <div class="sheet__body">
+        <div class="eq__presets">
+          <select id="eqPreset" aria-label="Пресет эквалайзера"></select>
+          <button class="btn btn--ghost" id="eqSave">Сохранить пресет</button>
+        </div>
+        <div class="eq" id="eqBands"></div>
+        <div class="eq-row eq-row--preamp">
+          <span class="eq-row__freq">Preamp</span>
+          <input type="range" id="eqPreamp" min="-12" max="12" step="1" value="0" aria-label="Усиление" />
+          <span class="eq-row__val" id="eqPreampVal">0 дБ</span>
+        </div>
+        <p class="hint">
+          Усиление (Preamp) убирает искажения, если полосы подняты. Значения сохраняются на этом устройстве.
+        </p>
+      </div>
+    </section>
+
+    <section class="sheet sheet--bottom" id="urlSheet" aria-hidden="true">
+      <header class="sheet__head">
+        <button class="sheet__icon" data-close="urlSheet" data-icon="down" aria-label="Закрыть"></button>
+        <div class="sheet__title">Ссылки на файлы</div>
+        <span class="sheet__icon" aria-hidden="true"></span>
+      </header>
+      <div class="sheet__body">
+        <label class="field">
+          <span>По одной ссылке в строке</span>
+          <textarea
+            id="urlInput"
+            rows="4"
+            placeholder="https://example.com/music/track.flac"
+            spellcheck="false"
+          ></textarea>
+        </label>
+        <button class="btn" id="urlAdd">Скачать и добавить</button>
+        <p class="hint">
+          Подойдут прямые ссылки на файлы. Если облако требует входа или закрывает доступ (CORS), браузер
+          не сможет скачать файл: тогда сохраните его в «Файлы» и добавьте как обычный файл.
+        </p>
+      </div>
+    </section>
+
+    <section class="sheet sheet--bottom" id="editSheet" aria-hidden="true">
+      <header class="sheet__head">
+        <button class="sheet__icon" data-close="editSheet" data-icon="down" aria-label="Закрыть"></button>
+        <div class="sheet__title">Теги и обложка</div>
+        <span class="sheet__icon" aria-hidden="true"></span>
+      </header>
+      <div class="sheet__body">
+        <div class="edit-art">
+          <div class="edit-art__img" id="editArt"></div>
+          <button class="btn btn--ghost" id="editArtBtn">Заменить обложку</button>
+          <div class="edit-art__info" id="editInfo"></div>
+        </div>
+
+        <label class="field"><span>Название</span><input id="editTitle" type="text" /></label>
+        <label class="field"><span>Исполнитель</span><input id="editArtist" type="text" /></label>
+        <label class="field"><span>Альбом</span><input id="editAlbum" type="text" /></label>
+
+        <div class="field-row">
+          <label class="field"><span>Жанр</span><input id="editGenre" type="text" /></label>
+          <label class="field"><span>Год</span><input id="editYear" type="text" inputmode="numeric" /></label>
+          <label class="field"><span>№</span><input id="editTrackNo" type="text" inputmode="numeric" /></label>
+        </div>
+
+        <button class="btn" id="editSave">Сохранить</button>
+        <p class="hint">
+          Правки хранятся на этом устройстве и попадают в резервную копию. Сам аудиофайл не перезаписывается.
+        </p>
+      </div>
+    </section>
+
+    <section class="sheet sheet--bottom" id="actionSheet" aria-hidden="true">
+      <div class="actions" id="actionList"></div>
+      <button class="actions__cancel" data-close="actionSheet">Отмена</button>
+    </section>
+
+    <div class="import" id="importOverlay" hidden>
+      <div class="import__card">
+        <div class="import__title" id="importTitle">Импорт музыки</div>
+        <div class="import__text" id="importText"></div>
+        <div class="import__track"><i id="importBar"></i></div>
+      </div>
+    </div>
+
+    <div class="toast" id="toast" hidden></div>
+
+    <input
+      type="file"
+      id="fileInput"
+      accept="audio/*,.mp3,.flac,.m4a,.m4b,.aac,.wav,.ogg,.opus,.oga,.aiff,.aif,.alac"
+      multiple
+      hidden
+    />
+    <input type="file" id="dirInput" webkitdirectory directory multiple hidden />
+    <input type="file" id="backupInput" accept="application/json,.json" hidden />
+    <input type="file" id="artInput" accept="image/*" hidden />
+
+    <script type="module" src="js/app.js"></script>
+  </body>
+</html>
