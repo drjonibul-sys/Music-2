@@ -23,10 +23,8 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      - name: Включить GitHub Pages
+      - name: Подготовить Pages
         uses: actions/configure-pages@v5
-        with:
-          enablement: true
 
       - name: Собрать файлы приложения
         run: |
