@@ -29,7 +29,7 @@ jobs:
       - name: Собрать файлы приложения
         run: |
           mkdir _site
-          cp index.html design-directions.html styles.css manifest.webmanifest sw.js favicon.png apple-touch-icon.png _site/
+          cp index.html styles.css manifest.webmanifest sw.js favicon.png apple-touch-icon.png _site/
           cp -r js icons _site/
           VERSION=$(sed -n "s/.*APP_VERSION = '\([^']*\)'.*/\1/p" js/version.js)
           test -n "$VERSION"

@@ -10,6 +10,7 @@ const $ = (selector, root = document) => root.querySelector(selector);
 const $$ = (selector, root = document) => Array.from(root.querySelectorAll(selector));
 
 const SETTINGS_KEY = 'mp:settings:v1';
+const APPEARANCES = ['studio', 'analog', 'pulse'];
 const DEFAULT_SETTINGS = {
   volume: 0.85,
   eqEnabled: true,
@@ -22,6 +23,7 @@ const DEFAULT_SETTINGS = {
   sort: 'added',
   gapless: true,
   theme: 'auto',
+  appearance: 'studio',
   dynamicAccent: true,
 };
 
@@ -63,6 +65,7 @@ function loadSettings() {
       merged.bands = new Array(EQ_FREQS.length).fill(0);
     }
     if (!merged.customPresets || typeof merged.customPresets !== 'object') merged.customPresets = {};
+    if (!APPEARANCES.includes(merged.appearance)) merged.appearance = 'studio';
     return merged;
   } catch {
     return { ...DEFAULT_SETTINGS, bands: new Array(EQ_FREQS.length).fill(0) };
@@ -169,6 +172,7 @@ const ICONS = {
   back: '<path d="M15 5l-7 7 7 7"/>',
   moon: '<path d="M20 14.5A8 8 0 0 1 9.5 4a8.5 8.5 0 1 0 10.5 10.5z"/>',
   music: '<circle cx="8" cy="17" r="3"/><path d="M11 17V5l9-2v9"/><circle cx="17" cy="14" r="3"/>',
+  palette: '<path d="M12 3a9 9 0 1 0 0 18h1.2a2 2 0 0 0 1.4-3.4 1.7 1.7 0 0 1 1.2-2.9H18a3 3 0 0 0 3-3c0-4.8-4-8.7-9-8.7z"/><circle cx="7.5" cy="10" r=".8" fill="currentColor"/><circle cx="10" cy="7" r=".8" fill="currentColor"/><circle cx="14" cy="7.5" r=".8" fill="currentColor"/>',
   folder: '<path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/>',
   trash: '<path d="M4 7h16M9 7V5h6v2M6 7l1 13h10l1-13"/><path d="M10 11v6M14 11v6"/>',
 };
@@ -197,6 +201,7 @@ function viewMeta() {
   if (state.view === 'folders') return { title: 'Папки', back: false };
   if (state.view === 'folder') return { title: state.folder || 'Папка', back: true };
   if (state.view === 'settings') return { title: 'Ещё', back: false };
+  if (state.view === 'themes') return { title: 'Темы оформления', back: false };
   return { title: 'Библиотека', back: false };
 }
 
@@ -456,7 +461,6 @@ function settingsView() {
       <span>Акцентный цвет из обложки</span>
       <input type="checkbox" id="accentToggle" ${settings.dynamicAccent ? 'checked' : ''} />
     </label>
-    <button class="btn btn--ghost" data-act="design-directions">Посмотреть эскизы оформления</button>
   </section>
 
   <section class="card">
@@ -469,13 +473,41 @@ function settingsView() {
     <h3 class="card__title">Обновление</h3>
     <p class="storage">ver. ${APP_VERSION}</p>
     <button class="btn btn--ghost" data-act="check-update">Проверить обновления</button>
-    <p class="hint">Новая версия берётся из репозитория и ставится автоматически, когда музыка на паузе. Номер ver. X.Y.Z: X — значительные изменения, Y — средние, Z — небольшие и оптимизации.</p>
+    <p class="hint">Новая версия берётся из репозитория и ставится автоматически, когда музыка на паузе.</p>
   </section>
 
   <section class="card">
     <h3 class="card__title">На домашний экран</h3>
     <p class="hint">Safari → «Поделиться» → «На экран “Домой”». Тогда плеер запускается без строки браузера и играет при заблокированном экране.</p>
   </section>`;
+}
+
+function themesView() {
+  const themes = [
+    { id: 'studio', title: 'Studio', description: 'Спокойная студийная база с фиолетовым акцентом.' },
+    { id: 'analog', title: 'Analog', description: 'Тёплые бумажные оттенки и медно-терракотовые детали.' },
+    { id: 'pulse', title: 'Pulse', description: 'Глубокая сине-зелёная сцена с бирюзовыми сигналами.' },
+  ];
+
+  return `<div class="view__head">
+    <div class="view__stats">Выберите характер оформления</div>
+    <p class="hint">У каждой темы есть светлый и тёмный вариант. Яркость переключается отдельно в «Ещё» → «Оформление».</p>
+  </div>
+  <div class="theme-options">
+    ${themes.map((theme) => `<button class="theme-option${settings.appearance === theme.id ? ' is-selected' : ''}" type="button" data-appearance="${theme.id}" aria-pressed="${settings.appearance === theme.id}">
+      <span class="theme-preview theme-preview--${theme.id}" data-color-mode="${document.documentElement.dataset.colorMode || 'dark'}" aria-hidden="true">
+        <span class="theme-preview__top"><i></i><i></i></span>
+        <span class="theme-preview__search"></span>
+        <span class="theme-preview__track"><i></i><span><b></b><small></small></span></span>
+        <span class="theme-preview__track"><i></i><span><b></b><small></small></span></span>
+        <span class="theme-preview__bottom"><i></i><i></i><i></i></span>
+      </span>
+      <span class="theme-option__copy">
+        <span class="theme-option__name">${theme.title}<span class="theme-option__check">✓</span></span>
+        <span class="theme-option__description">${theme.description}</span>
+      </span>
+    </button>`).join('')}
+  </div>`;
 }
 
 function renderView() {
@@ -492,6 +524,8 @@ function renderView() {
       return folderView();
     case 'settings':
       return settingsView();
+    case 'themes':
+      return themesView();
     default:
       return libraryView();
   }
@@ -502,8 +536,8 @@ function render() {
 
   $('#topTitle').textContent = meta.title;
   $('#backBtn').hidden = !meta.back;
-  $('#addBtn').hidden = state.view === 'settings';
-  $('#searchbar').hidden = state.view === 'settings';
+  $('#addBtn').hidden = state.view === 'settings' || state.view === 'themes';
+  $('#searchbar').hidden = state.view === 'settings' || state.view === 'themes';
 
   $$('#tabbar .tab').forEach((tab) => {
     const activeView =
@@ -1011,6 +1045,7 @@ async function importBackup(file) {
         next.bands = new Array(EQ_FREQS.length).fill(0);
       }
       if (!next.customPresets || typeof next.customPresets !== 'object') next.customPresets = {};
+      if (!APPEARANCES.includes(next.appearance)) next.appearance = 'studio';
       Object.assign(settings, next);
       saveSettings();
       applySettingsToPlayer();
@@ -1187,8 +1222,17 @@ async function saveEdit() {
 
 function applyTheme() {
   const root = document.documentElement;
+  root.dataset.appearance = APPEARANCES.includes(settings.appearance) ? settings.appearance : 'studio';
+
   if (settings.theme === 'light' || settings.theme === 'dark') root.dataset.theme = settings.theme;
   else delete root.dataset.theme;
+
+  const systemDark = window.matchMedia('(prefers-color-scheme: dark)').matches;
+  root.dataset.colorMode = settings.theme === 'light' || settings.theme === 'dark'
+    ? settings.theme
+    : systemDark ? 'dark' : 'light';
+
+  applyAccentFromArtwork(player.current);
 }
 
 function rgbHue(r, g, b) {
@@ -1267,16 +1311,22 @@ function dominantColor(blob) {
   });
 }
 
+let accentRequest = 0;
+
 async function applyAccentFromArtwork(track) {
+  const request = ++accentRequest;
+  const root = document.documentElement.style;
+  root.removeProperty('--accent');
+  root.removeProperty('--accent-2');
+
   if (!settings.dynamicAccent || !track || !track.artKey) return;
 
   const blob = await db.getBlob(track.artKey);
-  if (!blob) return;
+  if (!blob || request !== accentRequest) return;
 
   const color = await dominantColor(blob);
-  if (!color) return;
+  if (!color || request !== accentRequest || !settings.dynamicAccent) return;
 
-  const root = document.documentElement.style;
   root.setProperty('--accent', color.primary);
   root.setProperty('--accent-2', color.secondary);
 }
@@ -1451,9 +1501,6 @@ async function handleAction(act, id) {
     case 'check-update':
       await checkUpdates(true);
       break;
-    case 'design-directions':
-      window.location.href = './design-directions.html';
-      break;
     case 'import-dir':
       $('#dirInput').click();
       break;
@@ -1582,6 +1629,18 @@ function bindEvents() {
   });
 
   $('#view').addEventListener('click', (event) => {
+    const appearanceButton = event.target.closest('[data-appearance]');
+    if (appearanceButton) {
+      const appearance = appearanceButton.dataset.appearance;
+      if (APPEARANCES.includes(appearance) && settings.appearance !== appearance) {
+        settings.appearance = appearance;
+        saveSettings();
+        applyTheme();
+        render();
+      }
+      return;
+    }
+
     const moreButton = event.target.closest('[data-act="more"]');
     if (moreButton) {
       showTrackActions(moreButton.dataset.id);
@@ -1779,7 +1838,7 @@ function bindEvents() {
     } else if (target.id === 'accentToggle') {
       settings.dynamicAccent = target.checked;
       saveSettings();
-      if (settings.dynamicAccent) applyAccentFromArtwork(player.current);
+      applyAccentFromArtwork(player.current);
     }
   });
 
@@ -1838,6 +1897,14 @@ function bindEvents() {
 
 async function init() {
   applyTheme();
+  const systemColorScheme = window.matchMedia('(prefers-color-scheme: dark)');
+  const syncSystemTheme = () => {
+    if (settings.theme !== 'auto') return;
+    applyTheme();
+    if (state.view === 'themes') render();
+  };
+  if (systemColorScheme.addEventListener) systemColorScheme.addEventListener('change', syncSystemTheme);
+  else if (systemColorScheme.addListener) systemColorScheme.addListener(syncSystemTheme);
   paintIcons();
   buildEq();
   bindEvents();
