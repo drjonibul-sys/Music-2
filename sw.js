@@ -2,11 +2,12 @@
 // Когда есть сеть, файлы берутся из сети (обновления приходят сразу), без сети — из кэша.
 // Аудиофайлы лежат в IndexedDB, а не в кэше service worker.
 
-const CACHE_NAME = 'music-player-v5';
+const CACHE_NAME = 'music-player-v6';
 
 const SHELL = [
   './',
   './index.html',
+  './design-directions.html',
   './styles.css',
   './manifest.webmanifest',
   './js/app.js',
@@ -54,13 +55,16 @@ self.addEventListener('fetch', (event) => {
     event.respondWith(
       fetch(request)
         .then((response) => {
-          const copy = response.clone();
-          caches.open(CACHE_NAME).then((cache) => cache.put('./index.html', copy));
+          if (response && response.ok) {
+            const copy = response.clone();
+            caches.open(CACHE_NAME).then((cache) => cache.put(request, copy));
+          }
           return response;
         })
         .catch(() =>
           caches
-            .match('./index.html')
+            .match(request)
+            .then((cached) => cached || caches.match('./index.html'))
             .then((cached) => cached || caches.match('./'))
             .then(
               (cached) =>

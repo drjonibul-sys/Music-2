@@ -456,6 +456,7 @@ function settingsView() {
       <span>Акцентный цвет из обложки</span>
       <input type="checkbox" id="accentToggle" ${settings.dynamicAccent ? 'checked' : ''} />
     </label>
+    <button class="btn btn--ghost" data-act="design-directions">Посмотреть эскизы оформления</button>
   </section>
 
   <section class="card">
@@ -1449,6 +1450,9 @@ async function handleAction(act, id) {
       break;
     case 'check-update':
       await checkUpdates(true);
+      break;
+    case 'design-directions':
+      window.location.href = './design-directions.html';
       break;
     case 'import-dir':
       $('#dirInput').click();
