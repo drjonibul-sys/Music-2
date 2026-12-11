@@ -1629,7 +1629,9 @@ function bindEvents() {
   });
 
   $('#view').addEventListener('click', (event) => {
-    const appearanceButton = event.target.closest('[data-appearance]');
+    // Только карточки тем: data-appearance есть и у <html>, и closest() нашёл бы его
+    // для любого нажатия внутри вьюхи, заблокировав остальные кнопки.
+    const appearanceButton = event.target.closest('.theme-option[data-appearance]');
     if (appearanceButton) {
       const appearance = appearanceButton.dataset.appearance;
       if (APPEARANCES.includes(appearance) && settings.appearance !== appearance) {
