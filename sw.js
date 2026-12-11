@@ -2,7 +2,7 @@
 // Когда есть сеть, файлы берутся из сети (обновления приходят сразу), без сети — из кэша.
 // Аудиофайлы лежат в IndexedDB, а не в кэше service worker.
 
-const CACHE_NAME = 'music-player-v6';
+const CACHE_NAME = 'music-player-v7';
 
 const SHELL = [
   './',
@@ -10,6 +10,8 @@ const SHELL = [
   './design-directions.html',
   './styles.css',
   './manifest.webmanifest',
+  './favicon.png',
+  './apple-touch-icon.png',
   './js/app.js',
   './js/audio.js',
   './js/db.js',
