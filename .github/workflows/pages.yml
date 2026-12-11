@@ -19,7 +19,7 @@ jobs:
     runs-on: ubuntu-latest
     environment:
       name: github-pages
-      url: ${{ steps.deployment.outputs.page_url }}
+      url: https://${{ github.repository_owner }}.github.io/${{ github.event.repository.name }}/
     steps:
       - uses: actions/checkout@v4
 
@@ -40,6 +40,28 @@ jobs:
         with:
           path: _site
 
+      # Публикация иногда падает на стороне GitHub: артефакт загружен, но
+      # deploy-pages его не находит. Повторяем публикацию, а не весь прогон.
       - name: Опубликовать
-        id: deployment
+        id: deploy1
+        continue-on-error: true
+        uses: actions/deploy-pages@v4
+
+      - name: Пауза перед повтором
+        if: steps.deploy1.outcome == 'failure'
+        run: sleep 20
+
+      - name: Опубликовать (повтор 1)
+        id: deploy2
+        if: steps.deploy1.outcome == 'failure'
+        continue-on-error: true
+        uses: actions/deploy-pages@v4
+
+      - name: Пауза перед вторым повтором
+        if: steps.deploy1.outcome == 'failure' && steps.deploy2.outcome == 'failure'
+        run: sleep 60
+
+      - name: Опубликовать (повтор 2)
+        id: deploy3
+        if: steps.deploy1.outcome == 'failure' && steps.deploy2.outcome == 'failure'
         uses: actions/deploy-pages@v4
