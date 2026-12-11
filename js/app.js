@@ -201,7 +201,6 @@ function viewMeta() {
   if (state.view === 'folders') return { title: 'Папки', back: false };
   if (state.view === 'folder') return { title: state.folder || 'Папка', back: true };
   if (state.view === 'settings') return { title: 'Ещё', back: false };
-  if (state.view === 'themes') return { title: 'Темы оформления', back: false };
   return { title: 'Библиотека', back: false };
 }
 
@@ -449,8 +448,9 @@ function settingsView() {
 
   <section class="card">
     <h3 class="card__title">Оформление</h3>
+    ${themeOptionsHtml()}
     <label class="field field--row">
-      <span>Тема</span>
+      <span>Яркость</span>
       <select id="themeSelect">
         <option value="auto"${settings.theme === 'auto' ? ' selected' : ''}>Как в системе</option>
         <option value="dark"${settings.theme === 'dark' ? ' selected' : ''}>Тёмная</option>
@@ -461,6 +461,7 @@ function settingsView() {
       <span>Акцентный цвет из обложки</span>
       <input type="checkbox" id="accentToggle" ${settings.dynamicAccent ? 'checked' : ''} />
     </label>
+    <p class="hint">У каждой темы есть светлый и тёмный вариант, яркость переключается отдельно.</p>
   </section>
 
   <section class="card">
@@ -482,18 +483,14 @@ function settingsView() {
   </section>`;
 }
 
-function themesView() {
+function themeOptionsHtml() {
   const themes = [
     { id: 'studio', title: 'Studio', description: 'Спокойная студийная база с фиолетовым акцентом.' },
     { id: 'analog', title: 'Analog', description: 'Тёплые бумажные оттенки и медно-терракотовые детали.' },
     { id: 'pulse', title: 'Pulse', description: 'Глубокая сине-зелёная сцена с бирюзовыми сигналами.' },
   ];
 
-  return `<div class="view__head">
-    <div class="view__stats">Выберите характер оформления</div>
-    <p class="hint">У каждой темы есть светлый и тёмный вариант. Яркость переключается отдельно в «Ещё» → «Оформление».</p>
-  </div>
-  <div class="theme-options">
+  return `<div class="theme-options">
     ${themes.map((theme) => `<button class="theme-option${settings.appearance === theme.id ? ' is-selected' : ''}" type="button" data-appearance="${theme.id}" aria-pressed="${settings.appearance === theme.id}">
       <span class="theme-preview theme-preview--${theme.id}" data-color-mode="${document.documentElement.dataset.colorMode || 'dark'}" aria-hidden="true">
         <span class="theme-preview__top"><i></i><i></i></span>
@@ -524,8 +521,6 @@ function renderView() {
       return folderView();
     case 'settings':
       return settingsView();
-    case 'themes':
-      return themesView();
     default:
       return libraryView();
   }
@@ -536,8 +531,8 @@ function render() {
 
   $('#topTitle').textContent = meta.title;
   $('#backBtn').hidden = !meta.back;
-  $('#addBtn').hidden = state.view === 'settings' || state.view === 'themes';
-  $('#searchbar').hidden = state.view === 'settings' || state.view === 'themes';
+  $('#addBtn').hidden = state.view === 'settings';
+  $('#searchbar').hidden = state.view === 'settings';
 
   $$('#tabbar .tab').forEach((tab) => {
     const activeView =
@@ -1232,7 +1227,16 @@ function applyTheme() {
     ? settings.theme
     : systemDark ? 'dark' : 'light';
 
+  syncThemePreviews();
   applyAccentFromArtwork(player.current);
+}
+
+// Миниатюры тем показывают тот же светлый или тёмный вариант, что и приложение.
+function syncThemePreviews() {
+  const colorMode = document.documentElement.dataset.colorMode || 'dark';
+  $$('.theme-preview', $('#view')).forEach((preview) => {
+    preview.dataset.colorMode = colorMode;
+  });
 }
 
 function rgbHue(r, g, b) {
@@ -1638,7 +1642,12 @@ function bindEvents() {
         settings.appearance = appearance;
         saveSettings();
         applyTheme();
-        render();
+        // Обновляем только отметки выбора: полный render() сбросил бы прокрутку настроек.
+        $$('.theme-option', $('#view')).forEach((option) => {
+          const selected = option.dataset.appearance === appearance;
+          option.classList.toggle('is-selected', selected);
+          option.setAttribute('aria-pressed', String(selected));
+        });
       }
       return;
     }
@@ -1903,7 +1912,8 @@ async function init() {
   const syncSystemTheme = () => {
     if (settings.theme !== 'auto') return;
     applyTheme();
-    if (state.view === 'themes') render();
+    // Превью тем показывают светлый или тёмный вариант — обновляем экран настроек.
+    if (state.view === 'settings') render();
   };
   if (systemColorScheme.addEventListener) systemColorScheme.addEventListener('change', syncSystemTheme);
   else if (systemColorScheme.addListener) systemColorScheme.addListener(syncSystemTheme);

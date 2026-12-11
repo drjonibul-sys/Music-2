@@ -535,7 +535,7 @@ button {
 .tabbar {
   flex: 0 0 auto;
   display: grid;
-  grid-template-columns: repeat(6, minmax(0, 1fr));
+  grid-template-columns: repeat(5, minmax(0, 1fr));
   padding: 6px 2px calc(6px + env(safe-area-inset-bottom, 0px));
   background: var(--bar-bg);
   border-top: 1px solid var(--line);
@@ -578,8 +578,8 @@ button {
 
 .theme-options {
   display: grid;
-  gap: 12px;
-  padding: 2px 0 16px;
+  gap: 10px;
+  margin-bottom: 12px;
 }
 
 .theme-option {
@@ -590,7 +590,7 @@ button {
   padding: 10px;
   border: 1px solid var(--line);
   border-radius: 16px;
-  background: var(--bg-elev);
+  background: var(--fill-soft);
   color: var(--text);
   text-align: left;
   transition: border-color 0.18s ease, transform 0.18s ease;

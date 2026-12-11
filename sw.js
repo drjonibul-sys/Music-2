@@ -2,7 +2,7 @@
 // Когда есть сеть, файлы берутся из сети (обновления приходят сразу), без сети — из кэша.
 // Аудиофайлы лежат в IndexedDB, а не в кэше service worker.
 
-const CACHE_NAME = 'music-player-v8';
+const CACHE_NAME = 'music-player-v9';
 
 const SHELL = [
   './',
