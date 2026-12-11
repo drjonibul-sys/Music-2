@@ -3,6 +3,8 @@
 import * as db from './db.js';
 import { readTags } from './tags.js';
 import { Player, EQ_BANDS, EQ_FREQS, EQ_PRESETS } from './audio.js';
+import { APP_VERSION } from './version.js';
+import { checkForUpdate, applyUpdate } from './updates.js';
 
 const $ = (selector, root = document) => root.querySelector(selector);
 const $$ = (selector, root = document) => Array.from(root.querySelectorAll(selector));
@@ -460,6 +462,13 @@ function settingsView() {
     <h3 class="card__title">Форматы</h3>
     <p class="hint">MP3, FLAC, ALAC/M4A, AAC, WAV, AIFF и OGG/Opus — если браузер умеет их декодировать. DSD и APE не поддерживаются.</p>
     <p class="hint">Это приложение навсегда остаётся офлайн: ни один файл не загружается на сервер.</p>
+  </section>
+
+  <section class="card">
+    <h3 class="card__title">Обновление</h3>
+    <p class="storage">ver. ${APP_VERSION}</p>
+    <button class="btn btn--ghost" data-act="check-update">Проверить обновления</button>
+    <p class="hint">Новая версия берётся из репозитория и ставится автоматически, когда музыка на паузе. Номер ver. X.Y.Z: X — значительные изменения, Y — средние, Z — небольшие и оптимизации.</p>
   </section>
 
   <section class="card">
@@ -1378,6 +1387,45 @@ async function persistStorage() {
   refreshStorage();
 }
 
+/* ------------------------------- Обновления ------------------------------- */
+
+const UPDATE_CHECK_EVERY_MS = 15 * 60 * 1000;
+let pendingUpdate = null;
+let lastUpdateCheck = 0;
+
+// Новая версия ставится сразу, если музыка не играет и ничего не импортируется; иначе — после паузы.
+function canUpdateNow() {
+  return !player.playing && $('#importOverlay').hidden;
+}
+
+function applyPendingUpdate() {
+  if (!pendingUpdate || !canUpdateNow()) return;
+  const version = pendingUpdate;
+  pendingUpdate = null;
+  if (!applyUpdate(version)) toast('Не удалось обновить: закройте приложение и откройте снова');
+}
+
+async function checkUpdates(manual = false) {
+  lastUpdateCheck = Date.now();
+  const result = await checkForUpdate();
+
+  if (!result.ok) {
+    if (manual) toast('Не удалось проверить обновления: нет сети');
+    return;
+  }
+  if (!result.latest) {
+    if (manual) toast(`Установлена последняя версия: ver. ${APP_VERSION}`);
+    return;
+  }
+
+  pendingUpdate = result.latest;
+  if (canUpdateNow()) {
+    applyPendingUpdate();
+  } else {
+    toast(`Доступна ver. ${pendingUpdate}: установится, когда музыка на паузе`);
+  }
+}
+
 function toast(message) {
   const element = $('#toast');
   element.textContent = message;
@@ -1398,6 +1446,9 @@ async function handleAction(act, id) {
   switch (act) {
     case 'import':
       $('#fileInput').click();
+      break;
+    case 'check-update':
+      await checkUpdates(true);
       break;
     case 'import-dir':
       $('#dirInput').click();
@@ -1739,6 +1790,7 @@ function bindEvents() {
   player.addEventListener('state', () => {
     syncMini();
     syncNow();
+    applyPendingUpdate();
     $$('.row[data-id]').forEach((row) => {
       row.classList.toggle('is-current', Boolean(player.current && row.dataset.id === player.current.id));
     });
@@ -1795,6 +1847,13 @@ async function init() {
   }
 
   render();
+
+  checkUpdates(false);
+  document.addEventListener('visibilitychange', () => {
+    if (document.hidden) return;
+    applyPendingUpdate();
+    if (Date.now() - lastUpdateCheck > UPDATE_CHECK_EVERY_MS) checkUpdates(false);
+  });
 
   if ('serviceWorker' in navigator) {
     window.addEventListener('load', () => {

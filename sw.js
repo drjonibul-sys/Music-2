@@ -1,7 +1,8 @@
 // Офлайн-оболочка приложения: кэшируем интерфейс, чтобы плеер запускался без сети.
+// Когда есть сеть, файлы берутся из сети (обновления приходят сразу), без сети — из кэша.
 // Аудиофайлы лежат в IndexedDB, а не в кэше service worker.
 
-const CACHE_NAME = 'music-player-v4';
+const CACHE_NAME = 'music-player-v5';
 
 const SHELL = [
   './',
@@ -12,6 +13,8 @@ const SHELL = [
   './js/audio.js',
   './js/db.js',
   './js/tags.js',
+  './js/updates.js',
+  './js/version.js',
   './icons/icon.svg',
   './icons/icon-maskable.svg',
 ];
@@ -41,6 +44,12 @@ self.addEventListener('fetch', (event) => {
   const url = new URL(request.url);
   if (url.origin !== self.location.origin) return;
 
+  // Номер версии всегда спрашиваем у сервера и не кэшируем
+  if (url.pathname.endsWith('/version.json')) {
+    event.respondWith(fetch(new Request(request, { cache: 'no-store' })));
+    return;
+  }
+
   if (request.mode === 'navigate') {
     event.respondWith(
       fetch(request)
@@ -66,16 +75,16 @@ self.addEventListener('fetch', (event) => {
     return;
   }
 
+  // Сначала сеть (без кэша браузера), при её отсутствии — кэш
   event.respondWith(
-    caches.match(request).then((cached) => {
-      if (cached) return cached;
-      return fetch(request).then((response) => {
+    fetch(new Request(request, { cache: 'no-cache' }))
+      .then((response) => {
         if (response && response.ok) {
           const copy = response.clone();
           caches.open(CACHE_NAME).then((cache) => cache.put(request, copy));
         }
         return response;
-      });
-    }),
+      })
+      .catch(() => caches.match(request)),
   );
 });

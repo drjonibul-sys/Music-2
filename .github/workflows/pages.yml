@@ -33,6 +33,9 @@ jobs:
           mkdir _site
           cp index.html styles.css manifest.webmanifest sw.js _site/
           cp -r js icons _site/
+          VERSION=$(sed -n "s/.*APP_VERSION = '\([^']*\)'.*/\1/p" js/version.js)
+          test -n "$VERSION"
+          printf '{\n  "version": "%s"\n}\n' "$VERSION" > _site/version.json
 
       - name: Загрузить сайт
         uses: actions/upload-pages-artifact@v3
