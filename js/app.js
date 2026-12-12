@@ -534,6 +534,8 @@ function render() {
   $('#addBtn').hidden = state.view === 'settings';
   $('#searchbar').hidden = state.view === 'settings';
   $('#libraryPlayback').hidden = state.view !== 'library';
+  // Панель управления внизу сдвигает тост наверх, чтобы он не закрывал кнопки.
+  document.body.classList.toggle('has-library-dock', state.view === 'library');
 
   $$('#tabbar .tab').forEach((tab) => {
     const activeView =
@@ -629,6 +631,51 @@ function syncLibraryPlaybackControls() {
   play.disabled = !hasTrack && visibleTracks().length === 0;
   play.innerHTML = icon(hasTrack && player.playing ? 'pause' : 'play');
   play.setAttribute('aria-label', hasTrack && player.playing ? 'Пауза' : 'Воспроизвести');
+
+  const shuffle = $('#libraryShuffle');
+  if (shuffle) {
+    shuffle.classList.toggle('is-on', player.shuffle);
+    shuffle.setAttribute('aria-pressed', String(player.shuffle));
+    shuffle.setAttribute(
+      'aria-label',
+      player.shuffle ? 'Перемешивание включено' : 'Перемешивание всех треков',
+    );
+  }
+
+  const repeat = $('#libraryRepeat');
+  if (repeat) {
+    repeat.classList.toggle('is-on', player.repeat !== 'off');
+    repeat.setAttribute('aria-pressed', String(player.repeat !== 'off'));
+    repeat.innerHTML = icon(player.repeat === 'one' ? 'repeatOne' : 'repeat');
+    repeat.setAttribute(
+      'aria-label',
+      player.repeat === 'one'
+        ? 'Повтор одного трека включён'
+        : player.repeat === 'all' ? 'Повтор всех треков включён' : 'Повтор одного или всех треков',
+    );
+  }
+}
+
+function toggleShuffle() {
+  player.setShuffle(!player.shuffle);
+  settings.shuffle = player.shuffle;
+  saveSettings();
+  syncModeButtons();
+  syncLibraryPlaybackControls();
+  syncSleepHint();
+  toast(player.shuffle ? 'Перемешивание включено' : 'Перемешивание выключено');
+}
+
+function cycleRepeat() {
+  const order = ['off', 'all', 'one'];
+  const next = order[(order.indexOf(player.repeat) + 1) % order.length];
+  player.setRepeat(next);
+  settings.repeat = next;
+  saveSettings();
+  syncModeButtons();
+  syncLibraryPlaybackControls();
+  syncSleepHint();
+  toast(next === 'one' ? 'Повтор одного трека' : next === 'all' ? 'Повтор всех треков' : 'Повтор выключен');
 }
 
 function syncModeButtons() {
@@ -1676,6 +1723,12 @@ function bindEvents() {
       case 'next':
         player.next();
         break;
+      case 'shuffle':
+        toggleShuffle();
+        break;
+      case 'repeat':
+        cycleRepeat();
+        break;
       default:
         break;
     }
@@ -1784,22 +1837,8 @@ function bindEvents() {
   $('#nowPlay').addEventListener('click', () => player.toggle());
   $('#nowNext').addEventListener('click', () => player.next());
   $('#nowPrev').addEventListener('click', () => player.previous());
-  $('#nowShuffle').addEventListener('click', () => {
-    player.setShuffle(!player.shuffle);
-    settings.shuffle = player.shuffle;
-    saveSettings();
-    syncModeButtons();
-    syncSleepHint();
-  });
-  $('#nowRepeat').addEventListener('click', () => {
-    const order = ['off', 'all', 'one'];
-    const next = order[(order.indexOf(player.repeat) + 1) % order.length];
-    player.setRepeat(next);
-    settings.repeat = next;
-    saveSettings();
-    syncModeButtons();
-    syncSleepHint();
-  });
+  $('#nowShuffle').addEventListener('click', toggleShuffle);
+  $('#nowRepeat').addEventListener('click', cycleRepeat);
   $('#nowFav').addEventListener('click', () => {
     const track = player.current;
     if (track) toggleFavorite(track.id);

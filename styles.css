@@ -1197,6 +1197,11 @@ button {
   transform: translate(-50%, 0);
 }
 
+/* На библиотеке ниже панель воспроизведения — поднимаем тост над ней. */
+body.has-library-dock .toast {
+  bottom: calc(164px + env(safe-area-inset-bottom, 0px));
+}
+
 .import {
   position: fixed;
   inset: 0;
@@ -1369,6 +1374,23 @@ button {
 .library-playback__button--main {
   width: 58px;
   height: 58px;
+}
+
+.library-playback__button--mode {
+  width: 44px;
+  height: 44px;
+  background: var(--fill);
+  color: var(--muted);
+}
+
+.library-playback__button--mode .ico {
+  width: 20px;
+  height: 20px;
+}
+
+.library-playback__button--mode.is-on {
+  background: linear-gradient(135deg, var(--accent), var(--accent-2));
+  color: var(--bg);
 }
 
 .library-playback__button:active:not(:disabled) {
