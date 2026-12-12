@@ -117,6 +117,18 @@ export class Player extends EventTarget {
     if (!AudioContextClass) return;
 
     this.context = new AudioContextClass({ latencyHint: 'playback' });
+    // iOS приостанавливает или прерывает звук (звонок, автомобиль, фон). Пока контекст
+    // не работает, аудиоэлементы играют в обход Web Audio и эквалайзер не действует.
+    this.context.addEventListener('statechange', () => this._onContextState());
+    this._watchContextWakeUp();
+
+    // Safari 16.4+: тип «воспроизведение» держит сессию, когда звук уходит в автомобиль
+    // или приложение — в фон, иначе система глушит Web Audio.
+    try {
+      if (navigator.audioSession) navigator.audioSession.type = 'playback';
+    } catch {
+      /* нет API — работает как раньше */
+    }
 
     this.preampNode = this.context.createGain();
     this.preampNode.gain.value = this._preampValue();
@@ -177,6 +189,35 @@ export class Player extends EventTarget {
     }
   }
 
+  // Просыпаемся, когда приложение снова на экране: в фоне и в автомобиле iOS
+  // приостанавливает контекст, и без него эквалайзер не действует.
+  _watchContextWakeUp() {
+    const wake = () => this._resumeContext();
+    document.addEventListener('visibilitychange', () => {
+      if (!document.hidden) wake();
+    });
+    window.addEventListener('pageshow', wake);
+    window.addEventListener('focus', wake);
+  }
+
+  _onContextState() {
+    if (!this.context) return;
+    if (this.context.state === 'running') {
+      this._applyGraphValues();
+      return;
+    }
+    this._resumeContext();
+  }
+
+  // После возврата контекста заново применяем громкость, Preamp и полосы.
+  _applyGraphValues() {
+    if (!this.context) return;
+    this._applyBands();
+    const now = this.context.currentTime;
+    if (this.preampNode) this.preampNode.gain.setTargetAtTime(this._preampValue(), now, 0.02);
+    if (this.volumeNode) this.volumeNode.gain.setTargetAtTime(this.volume, now, 0.02);
+  }
+
   _bindDeck(element, deckIndex) {
     element.addEventListener('timeupdate', () => {
       if (deckIndex !== this.active) return;
@@ -206,6 +247,8 @@ export class Player extends EventTarget {
     });
 
     element.addEventListener('play', () => {
+      // Звук мог включиться с экрана блокировки или из автомобиля — возвращаем Web Audio.
+      this._resumeContext();
       if (deckIndex === this.active) this._emit('state', { playing: true });
     });
 
