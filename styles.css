@@ -211,6 +211,11 @@ button {
   opacity: 0;
 }
 
+#addBtn {
+  background: linear-gradient(135deg, var(--accent), var(--accent-2));
+  color: var(--bg);
+}
+
 .searchbar {
   flex: 0 0 auto;
   display: flex;
@@ -1334,4 +1339,53 @@ button {
 .edit-art__info {
   font-size: 12px;
   color: var(--muted);
+}
+
+.library-playback {
+  flex: 0 0 auto;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 16px;
+  padding: 8px 12px;
+  border-top: 1px solid var(--line);
+  background: var(--bar-bg);
+  backdrop-filter: blur(18px);
+}
+
+.library-playback__button {
+  width: 48px;
+  height: 48px;
+  display: grid;
+  place-items: center;
+  flex: 0 0 auto;
+  border: none;
+  border-radius: 50%;
+  background: linear-gradient(135deg, var(--accent), var(--accent-2));
+  color: var(--bg);
+  transition: transform 0.16s ease, opacity 0.16s ease;
+}
+
+.library-playback__button--main {
+  width: 58px;
+  height: 58px;
+}
+
+.library-playback__button:active:not(:disabled) {
+  transform: scale(0.94);
+}
+
+.library-playback__button:disabled {
+  opacity: 0.38;
+  cursor: default;
+}
+
+.library-playback__button .ico {
+  width: 22px;
+  height: 22px;
+}
+
+.library-playback__button--main .ico {
+  width: 28px;
+  height: 28px;
 }

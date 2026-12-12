@@ -52,6 +52,12 @@
         <div class="mini__bar"><i id="miniProgress"></i></div>
       </div>
 
+      <div class="library-playback" id="libraryPlayback" role="group" aria-label="Управление воспроизведением" hidden>
+        <button class="library-playback__button" id="libraryPrevious" data-library-control="previous" data-icon="prev" aria-label="Предыдущий трек"></button>
+        <button class="library-playback__button library-playback__button--main" id="libraryPlay" data-library-control="play" data-icon="play" aria-label="Воспроизвести"></button>
+        <button class="library-playback__button" id="libraryNext" data-library-control="next" data-icon="next" aria-label="Следующий трек"></button>
+      </div>
+
       <nav class="tabbar" id="tabbar">
         <button class="tab is-active" data-view="library" data-icon="list">Библиотека</button>
         <button class="tab" data-view="folders" data-icon="folder">Папки</button>

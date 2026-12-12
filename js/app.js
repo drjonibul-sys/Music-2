@@ -533,6 +533,7 @@ function render() {
   $('#backBtn').hidden = !meta.back;
   $('#addBtn').hidden = state.view === 'settings';
   $('#searchbar').hidden = state.view === 'settings';
+  $('#libraryPlayback').hidden = state.view !== 'library';
 
   $$('#tabbar .tab').forEach((tab) => {
     const activeView =
@@ -544,6 +545,7 @@ function render() {
   hydrateArtwork();
   syncMini();
   syncNow();
+  syncLibraryPlaybackControls();
 
   if (state.view === 'settings') refreshStorage();
 }
@@ -613,6 +615,20 @@ function syncNow() {
 
   syncModeButtons();
   syncSleepHint();
+}
+
+function syncLibraryPlaybackControls() {
+  const previous = $('#libraryPrevious');
+  const play = $('#libraryPlay');
+  const next = $('#libraryNext');
+  if (!previous || !play || !next) return;
+
+  const hasTrack = Boolean(player.current);
+  previous.disabled = !hasTrack;
+  next.disabled = !hasTrack;
+  play.disabled = !hasTrack && visibleTracks().length === 0;
+  play.innerHTML = icon(hasTrack && player.playing ? 'pause' : 'play');
+  play.setAttribute('aria-label', hasTrack && player.playing ? 'Пауза' : 'Воспроизвести');
 }
 
 function syncModeButtons() {
@@ -1614,6 +1630,28 @@ function bindEvents() {
     showActions(items, 'Добавить музыку');
   });
   $('#backBtn').addEventListener('click', goBack);
+  $('#libraryPlayback').addEventListener('click', (event) => {
+    const control = event.target.closest('[data-library-control]');
+    if (!control) return;
+
+    switch (control.dataset.libraryControl) {
+      case 'previous':
+        player.previous();
+        break;
+      case 'play':
+        if (player.current) player.toggle();
+        else {
+          const list = visibleTracks();
+          if (list.length) player.playQueue(list, 0);
+        }
+        break;
+      case 'next':
+        player.next();
+        break;
+      default:
+        break;
+    }
+  });
 
   $('#searchInput').addEventListener('input', (event) => {
     state.query = event.target.value;
@@ -1864,6 +1902,7 @@ function bindEvents() {
   player.addEventListener('state', () => {
     syncMini();
     syncNow();
+    syncLibraryPlaybackControls();
     applyPendingUpdate();
     $$('.row[data-id]').forEach((row) => {
       row.classList.toggle('is-current', Boolean(player.current && row.dataset.id === player.current.id));
