@@ -924,6 +924,7 @@ function finishImport(counts) {
   if (counts.failed) parts.push(`ошибок: ${counts.failed}`);
 
   toast(counts.added ? parts.join(', ') : 'Новых файлов нет');
+  applyPendingUpdate();
 }
 
 async function importFiles(fileList) {
@@ -1462,17 +1463,21 @@ async function persistStorage() {
 
 const UPDATE_CHECK_EVERY_MS = 15 * 60 * 1000;
 let pendingUpdate = null;
+let approvedUpdate = false;
+let deferredUpdate = null;
 let lastUpdateCheck = 0;
 
-// Новая версия ставится сразу, если музыка не играет и ничего не импортируется; иначе — после паузы.
+// Установка не прерывает музыку или импорт, даже если пользователь уже подтвердил её.
 function canUpdateNow() {
   return !player.playing && $('#importOverlay').hidden;
 }
 
 function applyPendingUpdate() {
-  if (!pendingUpdate || !canUpdateNow()) return;
+  if (!pendingUpdate || !approvedUpdate || !canUpdateNow()) return;
   const version = pendingUpdate;
   pendingUpdate = null;
+  approvedUpdate = false;
+  deferredUpdate = null;
   if (!applyUpdate(version)) toast('Не удалось обновить: закройте приложение и откройте снова');
 }
 
@@ -1489,12 +1494,21 @@ async function checkUpdates(manual = false) {
     return;
   }
 
-  pendingUpdate = result.latest;
-  if (canUpdateNow()) {
+  if (deferredUpdate === result.latest && !manual) return;
+  if (pendingUpdate === result.latest && approvedUpdate) {
     applyPendingUpdate();
-  } else {
-    toast(`Доступна ver. ${pendingUpdate}: установится, когда музыка на паузе`);
+    return;
   }
+
+  pendingUpdate = result.latest;
+  approvedUpdate = false;
+  showActions(
+    [
+      { label: 'Установить сейчас', act: 'install-update', id: pendingUpdate },
+      { label: 'Позже', act: 'defer-update', id: pendingUpdate },
+    ],
+    `Доступно обновление ver. ${pendingUpdate}`,
+  );
 }
 
 function toast(message) {
@@ -1520,6 +1534,20 @@ async function handleAction(act, id) {
       break;
     case 'check-update':
       await checkUpdates(true);
+      break;
+    case 'install-update':
+      if (id !== pendingUpdate) break;
+      approvedUpdate = true;
+      deferredUpdate = null;
+      if (canUpdateNow()) applyPendingUpdate();
+      else toast(player.playing ? 'Обновление установится после паузы' : 'Обновление установится после завершения импорта');
+      break;
+    case 'defer-update':
+      if (id === pendingUpdate) {
+        approvedUpdate = false;
+        deferredUpdate = id;
+        toast(`Обновление ver. ${id} отложено`);
+      }
       break;
     case 'import-dir':
       $('#dirInput').click();
