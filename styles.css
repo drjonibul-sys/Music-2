@@ -177,6 +177,18 @@ button {
     var(--bg);
 }
 
+/* В установленном приложении заполняем и зону индикатора «домой» внизу: без этого
+   полоса под панелью вкладок остаётся пустой. 100lvh — высота всего экрана. */
+@media (display-mode: standalone), (display-mode: fullscreen) {
+  .app {
+    height: 100lvh;
+  }
+
+  .sheet--full {
+    height: 100lvh;
+  }
+}
+
 .topbar {
   flex: 0 0 auto;
   display: flex;
