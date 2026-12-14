@@ -1472,7 +1472,9 @@ function openSheet(id) {
   if (!element) return;
   element.hidden = false;
   element.setAttribute('aria-hidden', 'false');
-  requestAnimationFrame(() => element.classList.add('is-open'));
+  // Пересчёт перед классом: панель уже показана, и переход из-за края срабатывает.
+  void element.offsetHeight;
+  element.classList.add('is-open');
   if (id !== 'actionSheet') document.body.classList.add('is-locked');
 }
 
