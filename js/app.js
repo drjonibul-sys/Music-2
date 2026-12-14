@@ -579,6 +579,10 @@ async function hydrateArtwork() {
 function syncMini() {
   const track = player.current;
   $('#mini').hidden = !track;
+  // Эквалайзер за названием трека: виден, пока выбран трек, и движется при воспроизведении.
+  document.body.classList.toggle('has-track', Boolean(track));
+  document.body.classList.toggle('is-playing', Boolean(track) && player.playing);
+  syncEqMeters();
   if (!track) return;
 
   $('#miniTitle').textContent = track.title || 'Без названия';
@@ -588,6 +592,68 @@ function syncMini() {
   artUrl(track).then((url) => {
     $('#miniArt').style.backgroundImage = url ? `url("${url}")` : '';
   });
+}
+
+/* ------------------------------- Фоновый эквалайзер ------------------------------- */
+
+// Полоски бьются в фактический ритм трека: высоты берутся из спектра Web Audio.
+const eqMeters = [];
+let eqFrame = 0;
+
+function collectEqMeters() {
+  eqMeters.length = 0;
+  $$('.eq-bg').forEach((element) => {
+    eqMeters.push({ element, bars: $$('i', element) });
+  });
+}
+
+function drawEqMeters() {
+  eqFrame = 0;
+  if (!player.playing) return;
+
+  for (const meter of eqMeters) {
+    const levels = player.levels(meter.bars.length);
+    if (!levels) continue;
+
+    const lastIndex = Math.max(1, meter.bars.length - 1);
+    // Наклон выравниваем только когда трек звучит: в тишине полоски падают к полу.
+    const tiltScale = Math.min(1, Math.max(...levels) / 0.3);
+
+    const values = levels.map((level, index) => {
+      // Спектр музыки спадает к верхам — выравниваем наклон, иначе правые полоски мертвы.
+      const tilt = (index / lastIndex) * 0.45 * tiltScale;
+      return Math.min(1, level + tilt);
+    });
+
+    // Самую громкую полоску каждой рамки тянем до потолка: иначе ряд выглядит пунктиром.
+    const loudest = Math.max(...values);
+
+    meter.bars.forEach((bar, index) => {
+      const value = loudest > 0.12 ? values[index] / loudest : 0;
+
+      // Контраст: тихие полоски не сливаются с минимумом, громкие не липнут к потолку.
+      bar.style.height = `${Math.round(8 + Math.pow(value, 0.9) * 84)}%`;
+    });
+  }
+
+  eqFrame = requestAnimationFrame(drawEqMeters);
+}
+
+function syncEqMeters() {
+  const live = player.hasAnalyser() && eqMeters.length > 0;
+  eqMeters.forEach((meter) => meter.element.classList.toggle('is-live', live));
+
+  if (player.playing && live) {
+    if (!eqFrame) eqFrame = requestAnimationFrame(drawEqMeters);
+    return;
+  }
+
+  // На паузе полоски замирают на последних высотах, без спектра — работает анимация CSS.
+  if (eqFrame) cancelAnimationFrame(eqFrame);
+  eqFrame = 0;
+  if (!live) {
+    eqMeters.forEach((meter) => meter.bars.forEach((bar) => bar.style.removeProperty('height')));
+  }
 }
 
 function syncNow() {
@@ -2026,6 +2092,7 @@ async function init() {
   paintIcons();
   buildEq();
   bindEvents();
+  collectEqMeters();
 
   try {
     state.tracks = await db.allTracks();

@@ -35,6 +35,11 @@ export const EQ_PRESETS = {
 
 const CROSSFADE = 0.14; // секунды
 const SLEEP_FADE_MS = 4000;
+// Спектр для фонового эквалайзера: до 14 кГц (выше у MP3 почти нет энергии) и
+// диапазон громкости в дБ — байтовые данные упирались в потолок и все полоски «залипали».
+const SPECTRUM_TOP_HZ = 14000;
+const SPECTRUM_FLOOR_DB = -70;
+const SPECTRUM_CEIL_DB = -10;
 
 export class Player extends EventTarget {
   constructor() {
@@ -54,6 +59,8 @@ export class Player extends EventTarget {
     this.preampDb = 0;
 
     this.context = null;
+    this.analyser = null;
+    this.levelBuffer = null;
     this.preampNode = null;
     this.bandNodes = [];
     this.volumeNode = null;
@@ -151,7 +158,14 @@ export class Player extends EventTarget {
     this.volumeNode = this.context.createGain();
     this.volumeNode.gain.value = this.volume;
     node.connect(this.volumeNode);
-    this.volumeNode.connect(this.context.destination);
+
+    // Анализатор в конце цепочки: звук он не меняет, но даёт реальный спектр трека.
+    // 512 бинов (≈ 43 Гц при 44,1 кГц) — хватает, чтобы полоски фона различали частоты.
+    this.analyser = this.context.createAnalyser();
+    this.analyser.fftSize = 512;
+    this.analyser.smoothingTimeConstant = 0.75;
+    this.volumeNode.connect(this.analyser);
+    this.analyser.connect(this.context.destination);
 
     try {
       this.decks = [0, 1].map((deckIndex) => {
@@ -216,6 +230,51 @@ export class Player extends EventTarget {
     const now = this.context.currentTime;
     if (this.preampNode) this.preampNode.gain.setTargetAtTime(this._preampValue(), now, 0.02);
     if (this.volumeNode) this.volumeNode.gain.setTargetAtTime(this.volume, now, 0.02);
+  }
+
+  hasAnalyser() {
+    return Boolean(this.analyser);
+  }
+
+  // Реальный спектр трека для фонового эквалайзера: count значений от 0 до 1.
+  levels(count) {
+    if (!this.analyser || !count) return null;
+
+    const bins = this.analyser.frequencyBinCount;
+    if (!this.levelBuffer || this.levelBuffer.length !== bins) {
+      this.levelBuffer = new Float32Array(bins);
+    }
+    this.analyser.getFloatFrequencyData(this.levelBuffer);
+
+    const sampleRate = this.context && this.context.sampleRate ? this.context.sampleRate : 44100;
+    const top = Math.min(bins - 1, Math.round((bins * SPECTRUM_TOP_HZ) / (sampleRate / 2)));
+
+    const levels = new Array(count).fill(0);
+    let previous = -1;
+    for (let bar = 0; bar < count; bar += 1) {
+      // Низким частотам достаётся больше полос: раскладка по логарифму.
+      const last = Math.max(previous + 1, Math.round(top * Math.pow((bar + 1) / count, 1.25)) - 1);
+      const end = Math.min(last, top);
+      let sum = 0;
+      let peak = SPECTRUM_FLOOR_DB;
+      let used = 0;
+      for (let bin = previous + 1; bin <= end; bin += 1) {
+        const db = this.levelBuffer[bin];
+        if (!Number.isFinite(db)) continue;
+        if (db > peak) peak = db;
+        sum += Math.pow(10, db / 20);
+        used += 1;
+      }
+
+      // Средний уровень полосы и её пик: слышны и удары, и общая громкость.
+      const average = used ? 20 * Math.log10(Math.max(sum / used, 1e-6)) : SPECTRUM_FLOOR_DB;
+      const db = average * 0.6 + peak * 0.4;
+      const range = SPECTRUM_CEIL_DB - SPECTRUM_FLOOR_DB;
+      levels[bar] = Math.max(0, Math.min(1, (db - SPECTRUM_FLOOR_DB) / range));
+      previous = last;
+    }
+
+    return levels;
   }
 
   _bindDeck(element, deckIndex) {
@@ -588,7 +647,9 @@ export class Player extends EventTarget {
 
     if (target < 0) {
       this.seek(0);
-      this.pause();
+      // При «повторе одного трека» кнопка «следующий» не должна останавливать музыку.
+      if (this.repeat === 'one') await this.play();
+      else this.pause();
       this._emitTime();
       return;
     }
